@@ -1,0 +1,12 @@
+bin/
+dist/
+*.exe
+*.test
+.idea/
+.vscode/
+.env
+*.log
+.DS_Store
+# keep local RSA private keys out of VCS when possible
+keys/*.pem
+!keys/*.pub.pem

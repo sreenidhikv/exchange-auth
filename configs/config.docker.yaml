@@ -1,0 +1,65 @@
+server:
+  host: "0.0.0.0"
+  port: 8080
+  read_timeout_sec: 15
+  write_timeout_sec: 15
+
+postgres:
+  host: "postgres"
+  port: 5432
+  user: "auth"
+  password: "auth"
+  database: "auth"
+  ssl_mode: "disable"
+  max_conns: 10
+
+redis:
+  host: "redis"
+  port: 6379
+  password: ""
+  db: 0
+  key_prefix: "DCX"
+
+signup:
+  email_otp_max_attempts: 5
+  email_otp_window_sec: 25
+  route_rate_limit_max_attempts: 10
+  route_rate_limit_window_sec: 300
+  otp_ttl_sec: 1500
+  request_ttl_sec: 1500
+  otp_length: 6
+  disposable_domains_file: "data/disposable_domains.txt"
+  extra_disposable_domains: []
+  country_codes:
+    IN: "+91"
+    US: "+1"
+    SG: "+65"
+    AE: "+971"
+    CU: "+53"
+  restricted_country_codes: ["KP", "IR", "SY"]
+  block_signup_country_codes: ["CU"]
+  geoip:
+    prefer_cf_ip_country: true
+    ip_country_overrides: {}
+  suspicious_alert_cooldown_sec: 300
+
+security:
+  # Local Postman helper only — disable for real deploys.
+  dev_prepare_enabled: true
+  active_signature_kid: "sig-2024-a"
+  signature_secrets:
+    - kid: "sig-2024-a"
+      secret: "signature_hmac_secret_dev_only_change_me"
+    - kid: "sig-2024-b"
+      secret: "signature_hmac_secret_previous_dev_only"
+  active_encrypt_kid: "2024-a"
+  rsa_keys:
+    - kid: "2024-a"
+      private_key_path: "keys/rsa-2024-a.pem"
+      public_key_path: "keys/rsa-2024-a.pub.pem"
+    - kid: "2024-b"
+      private_key_path: "keys/rsa-2024-b.pem"
+      public_key_path: "keys/rsa-2024-b.pub.pem"
+
+logging:
+  level: "info"

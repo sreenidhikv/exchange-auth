@@ -1,0 +1,102 @@
+{
+  "info": {
+    "name": "dcx-auth-go email-verification",
+    "description": "Edit plain_* env vars → Send.\nPre-request calls /dev/prepare-email-verification, then writes encrypted JSON into the request body (see Postman Console + Body after send).\n\nHow to inspect encrypted body:\n1) View → Show Postman Console (⌥⌘C / Ctrl+Alt+C)\n2) Send request — Console prints prepared body\n3) Or open Environment → encrypted_body value after Send\n4) History → request → Body shows what went on wire",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:8080" }
+  ],
+  "item": [
+    {
+      "name": "POST email-verification (auto RSA+HMAC)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const baseUrl = pm.environment.get('base_url') || pm.collectionVariables.get('base_url') || 'http://localhost:8080';",
+              "const plain = {",
+              "  first_name: pm.environment.get('plain_first_name') || 'Test',",
+              "  last_name: pm.environment.get('plain_last_name') || 'User',",
+              "  email: pm.environment.get('plain_email') || ('postman' + Date.now() + '@coindcx.com'),",
+              "  password: pm.environment.get('plain_password') || 'Password1!',",
+              "  purpose: pm.environment.get('plain_purpose') || 'email_verification',",
+              "  country_short_name: pm.environment.get('plain_country') || 'IN'",
+              "};",
+              "const phoneCountry = pm.environment.get('plain_phone_country');",
+              "const phoneNumber = pm.environment.get('plain_phone_number');",
+              "if (phoneCountry) { plain.phone_country_short_name = phoneCountry; }",
+              "if (phoneNumber) { plain.phone_number = phoneNumber; }",
+              "",
+              "const res = await pm.sendRequest({",
+              "  url: baseUrl + '/api/v1/dev/prepare-email-verification',",
+              "  method: 'POST',",
+              "  header: { 'Content-Type': 'application/json' },",
+              "  body: { mode: 'raw', raw: JSON.stringify(plain) }",
+              "});",
+              "if (res.code !== 200) {",
+              "  throw new Error('prepare HTTP ' + res.code + ': ' + res.text());",
+              "}",
+              "const data = res.json();",
+              "",
+              "// Persist for Environment panel inspection",
+              "pm.environment.set('encrypted_body', data.body);",
+              "pm.environment.set('hmac_signature', data.signature);",
+              "pm.environment.set('signature_kid', data.signature_kid);",
+              "pm.environment.set('encrypt_kid', data.encrypt_kid);",
+              "",
+              "// Put ciphertext on the actual request so Body tab / History show it",
+              "pm.request.body.update({ mode: 'raw', raw: data.body });",
+              "pm.request.headers.upsert({ key: 'X-Signature', value: data.signature });",
+              "pm.request.headers.upsert({ key: 'X-Signature-Kid', value: data.signature_kid });",
+              "",
+              "console.log('=== RSA+HMAC prepared ===');",
+              "console.log('plain_email:', data.plain_email);",
+              "console.log('encrypt_kid:', data.encrypt_kid);",
+              "console.log('signature_kid:', data.signature_kid);",
+              "console.log('signature:', data.signature);",
+              "console.log('encrypted body:');",
+              "console.log(data.body);",
+              "try {",
+              "  console.log('parsed user.email (ciphertext prefix):', JSON.parse(data.body).user.email.slice(0, 40) + '...');",
+              "} catch (e) {}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "console.log('=== response ===');",
+              "console.log(pm.response.text());",
+              "const body = pm.environment.get('encrypted_body');",
+              "if (body) {",
+              "  console.log('encrypted body still in env (length):', body.length);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "User-Agent", "value": "PostmanRuntime/7.0" },
+          { "key": "X-Source", "value": "web" },
+          { "key": "X-Signature-Kid", "value": "{{signature_kid}}" },
+          { "key": "X-Signature", "value": "{{hmac_signature}}" },
+          { "key": "CF-IPCountry", "value": "{{cf_ip_country}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{encrypted_body}}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{base_url}}/api/v1/registration/email-verification"
+      }
+    }
+  ]
+}

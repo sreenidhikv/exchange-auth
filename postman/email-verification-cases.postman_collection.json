@@ -1,0 +1,1211 @@
+{
+  "info": {
+    "name": "dcx-auth-go email-verification CASES",
+    "description": "Happy + break cases for API-1.\n\n1) Import postman/local.postman_environment.json\n2) Select env dcx-auth-go local\n3) App up with dev_prepare_enabled\n4) Run each request; check Postman Console + `docker compose logs -f app`\n\nTables/Redis: docs/data-stores.md",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8080"
+    }
+  ],
+  "item": [
+    {
+      "name": "00 happy \u2014 new email \u2192 200 + token",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const baseUrl = pm.environment.get('base_url') || 'http://localhost:8080';",
+              "const plain = { first_name:'Test', last_name:'User', email:'happy'+Date.now()+'@coindcx.com', password:'Password1!', purpose:'email_verification', country_short_name:'IN' };",
+              "const res = await pm.sendRequest({",
+              "  url: baseUrl + '/api/v1/dev/prepare-email-verification',",
+              "  method: 'POST',",
+              "  header: { 'Content-Type': 'application/json' },",
+              "  body: { mode: 'raw', raw: JSON.stringify(plain) }",
+              "});",
+              "if (res.code !== 200) { throw new Error('prepare ' + res.code + ' ' + res.text()); }",
+              "const data = res.json();",
+              "pm.environment.set('encrypted_body', data.body);",
+              "pm.environment.set('hmac_signature', data.signature);",
+              "pm.environment.set('signature_kid', data.signature_kid);",
+              "pm.request.body.update({ mode: 'raw', raw: data.body });",
+              "pm.request.headers.upsert({ key: 'X-Signature', value: data.signature });",
+              "pm.request.headers.upsert({ key: 'X-Signature-Kid', value: data.signature_kid });",
+              "console.log('prepared', plain.email, plain.country_short_name || '');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "console.log('EXPECT:', '200 + token');",
+              "console.log('GOT status', pm.response.code, pm.response.text());"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "User-Agent",
+            "value": "PostmanRuntime/7.0"
+          },
+          {
+            "key": "X-Source",
+            "value": "web"
+          },
+          {
+            "key": "CF-IPCountry",
+            "value": "IN"
+          },
+          {
+            "key": "X-Signature-Kid",
+            "value": "{{signature_kid}}"
+          },
+          {
+            "key": "X-Signature",
+            "value": "{{hmac_signature}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{encrypted_body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{base_url}}/api/v1/registration/email-verification",
+        "description": "New unique email. Redis OTP/session/draft + lead.\n\n**Expect:** 200 + token"
+      }
+    },
+    {
+      "name": "01 soft \u2014 existing@coindcx.com \u2192 200 no token",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const baseUrl = pm.environment.get('base_url') || 'http://localhost:8080';",
+              "const plain = { first_name:'Existing', last_name:'User', email:'existing@coindcx.com', password:'Password1!', purpose:'email_verification', country_short_name:'IN' };",
+              "const res = await pm.sendRequest({",
+              "  url: baseUrl + '/api/v1/dev/prepare-email-verification',",
+              "  method: 'POST',",
+              "  header: { 'Content-Type': 'application/json' },",
+              "  body: { mode: 'raw', raw: JSON.stringify(plain) }",
+              "});",
+              "if (res.code !== 200) { throw new Error('prepare ' + res.code + ' ' + res.text()); }",
+              "const data = res.json();",
+              "pm.environment.set('encrypted_body', data.body);",
+              "pm.environment.set('hmac_signature', data.signature);",
+              "pm.environment.set('signature_kid', data.signature_kid);",
+              "pm.request.body.update({ mode: 'raw', raw: data.body });",
+              "pm.request.headers.upsert({ key: 'X-Signature', value: data.signature });",
+              "pm.request.headers.upsert({ key: 'X-Signature-Kid', value: data.signature_kid });",
+              "console.log('prepared', plain.email, plain.country_short_name || '');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "console.log('EXPECT:', '200 without token');",
+              "console.log('GOT status', pm.response.code, pm.response.text());"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "User-Agent",
+            "value": "PostmanRuntime/7.0"
+          },
+          {
+            "key": "X-Source",
+            "value": "web"
+          },
+          {
+            "key": "CF-IPCountry",
+            "value": "IN"
+          },
+          {
+            "key": "X-Signature-Kid",
+            "value": "{{signature_kid}}"
+          },
+          {
+            "key": "X-Signature",
+            "value": "{{hmac_signature}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{encrypted_body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{base_url}}/api/v1/registration/email-verification",
+        "description": "Seed verified user. Anti-enum. Suspicious alert email.\n\n**Expect:** 200 without token"
+      }
+    },
+    {
+      "name": "02 break \u2014 missing X-Signature \u2192 400",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const baseUrl = pm.environment.get('base_url') || 'http://localhost:8080';",
+              "const plain = { first_name:'Test', last_name:'User', email:'nosig'+Date.now()+'@coindcx.com', password:'Password1!', purpose:'email_verification', country_short_name:'IN' };",
+              "const res = await pm.sendRequest({",
+              "  url: baseUrl + '/api/v1/dev/prepare-email-verification',",
+              "  method: 'POST',",
+              "  header: { 'Content-Type': 'application/json' },",
+              "  body: { mode: 'raw', raw: JSON.stringify(plain) }",
+              "});",
+              "if (res.code !== 200) { throw new Error('prepare ' + res.code + ' ' + res.text()); }",
+              "const data = res.json();",
+              "pm.environment.set('encrypted_body', data.body);",
+              "pm.environment.set('hmac_signature', data.signature);",
+              "pm.environment.set('signature_kid', data.signature_kid);",
+              "pm.request.body.update({ mode: 'raw', raw: data.body });",
+              "pm.request.headers.upsert({ key: 'X-Signature', value: data.signature });",
+              "pm.request.headers.upsert({ key: 'X-Signature-Kid', value: data.signature_kid });",
+              "console.log('prepared', plain.email, plain.country_short_name || '');",
+              "pm.request.headers.remove('X-Signature');",
+              "pm.environment.set('hmac_signature', '');",
+              "console.log('removed X-Signature');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "console.log('EXPECT:', '400 Bad Request');",
+              "console.log('GOT status', pm.response.code, pm.response.text());"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "User-Agent",
+            "value": "PostmanRuntime/7.0"
+          },
+          {
+            "key": "X-Source",
+            "value": "web"
+          },
+          {
+            "key": "CF-IPCountry",
+            "value": "IN"
+          },
+          {
+            "key": "X-Signature-Kid",
+            "value": "{{signature_kid}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{encrypted_body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{base_url}}/api/v1/registration/email-verification",
+        "description": "step=signature\n\n**Expect:** 400 Bad Request"
+      }
+    },
+    {
+      "name": "03 break \u2014 bad X-Signature \u2192 400",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const baseUrl = pm.environment.get('base_url') || 'http://localhost:8080';",
+              "const plain = { first_name:'Test', last_name:'User', email:'badsig'+Date.now()+'@coindcx.com', password:'Password1!', purpose:'email_verification', country_short_name:'IN' };",
+              "const res = await pm.sendRequest({",
+              "  url: baseUrl + '/api/v1/dev/prepare-email-verification',",
+              "  method: 'POST',",
+              "  header: { 'Content-Type': 'application/json' },",
+              "  body: { mode: 'raw', raw: JSON.stringify(plain) }",
+              "});",
+              "if (res.code !== 200) { throw new Error('prepare ' + res.code + ' ' + res.text()); }",
+              "const data = res.json();",
+              "pm.environment.set('encrypted_body', data.body);",
+              "pm.environment.set('hmac_signature', data.signature);",
+              "pm.environment.set('signature_kid', data.signature_kid);",
+              "pm.request.body.update({ mode: 'raw', raw: data.body });",
+              "pm.request.headers.upsert({ key: 'X-Signature', value: data.signature });",
+              "pm.request.headers.upsert({ key: 'X-Signature-Kid', value: data.signature_kid });",
+              "console.log('prepared', plain.email, plain.country_short_name || '');",
+              "pm.request.headers.upsert({ key: 'X-Signature', value: '0000000000000000000000000000000000000000000000000000000000000000' });"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "console.log('EXPECT:', '400 Bad Request');",
+              "console.log('GOT status', pm.response.code, pm.response.text());"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "User-Agent",
+            "value": "PostmanRuntime/7.0"
+          },
+          {
+            "key": "X-Source",
+            "value": "web"
+          },
+          {
+            "key": "CF-IPCountry",
+            "value": "IN"
+          },
+          {
+            "key": "X-Signature-Kid",
+            "value": "{{signature_kid}}"
+          },
+          {
+            "key": "X-Signature",
+            "value": "{{hmac_signature}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{encrypted_body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{base_url}}/api/v1/registration/email-verification",
+        "description": "step=signature mismatch\n\n**Expect:** 400 Bad Request"
+      }
+    },
+    {
+      "name": "04 break \u2014 empty User-Agent \u2192 400",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const baseUrl = pm.environment.get('base_url') || 'http://localhost:8080';",
+              "const plain = { first_name:'Test', last_name:'User', email:'noua'+Date.now()+'@coindcx.com', password:'Password1!', purpose:'email_verification', country_short_name:'IN' };",
+              "const res = await pm.sendRequest({",
+              "  url: baseUrl + '/api/v1/dev/prepare-email-verification',",
+              "  method: 'POST',",
+              "  header: { 'Content-Type': 'application/json' },",
+              "  body: { mode: 'raw', raw: JSON.stringify(plain) }",
+              "});",
+              "if (res.code !== 200) { throw new Error('prepare ' + res.code + ' ' + res.text()); }",
+              "const data = res.json();",
+              "pm.environment.set('encrypted_body', data.body);",
+              "pm.environment.set('hmac_signature', data.signature);",
+              "pm.environment.set('signature_kid', data.signature_kid);",
+              "pm.request.body.update({ mode: 'raw', raw: data.body });",
+              "pm.request.headers.upsert({ key: 'X-Signature', value: data.signature });",
+              "pm.request.headers.upsert({ key: 'X-Signature-Kid', value: data.signature_kid });",
+              "console.log('prepared', plain.email, plain.country_short_name || '');",
+              "pm.request.headers.remove('User-Agent');",
+              "pm.request.headers.upsert({ key: 'User-Agent', value: ' ' });"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "console.log('EXPECT:', '400 Bad Request (if UA empty)');",
+              "console.log('GOT status', pm.response.code, pm.response.text());"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "User-Agent",
+            "value": "PostmanRuntime/7.0"
+          },
+          {
+            "key": "X-Source",
+            "value": "web"
+          },
+          {
+            "key": "CF-IPCountry",
+            "value": "IN"
+          },
+          {
+            "key": "X-Signature-Kid",
+            "value": "{{signature_kid}}"
+          },
+          {
+            "key": "X-Signature",
+            "value": "{{hmac_signature}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{encrypted_body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{base_url}}/api/v1/registration/email-verification",
+        "description": "step=set_device. Postman may still inject UA \u2014 check Console/app logs.\n\n**Expect:** 400 Bad Request (if UA empty)"
+      }
+    },
+    {
+      "name": "05 break \u2014 plaintext fields + valid HMAC \u2192 400 RSA",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const baseUrl = pm.environment.get('base_url') || 'http://localhost:8080';",
+              "const body = JSON.stringify({ user: { first_name:'Test', last_name:'User', email:'plain'+Date.now()+'@coindcx.com', password:'Password1!', purpose:'email_verification', country_short_name:'IN' }});",
+              "const res = await pm.sendRequest({ url: baseUrl + '/api/v1/dev/sign-body', method:'POST', header:{'Content-Type':'application/json'}, body:{ mode:'raw', raw: JSON.stringify({ body }) }});",
+              "if (res.code !== 200) throw new Error(res.text());",
+              "const data = res.json();",
+              "pm.environment.set('encrypted_body', body);",
+              "pm.environment.set('hmac_signature', data.signature);",
+              "pm.environment.set('signature_kid', data.signature_kid);",
+              "pm.request.body.update({ mode:'raw', raw: body });",
+              "pm.request.headers.upsert({ key:'X-Signature', value: data.signature });",
+              "pm.request.headers.upsert({ key:'X-Signature-Kid', value: data.signature_kid });",
+              "console.log('plaintext body with valid HMAC \u2014 RSA must fail');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "console.log('EXPECT:', '400 Bad Request (rsa decrypt)');",
+              "console.log('GOT status', pm.response.code, pm.response.text());"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "User-Agent",
+            "value": "PostmanRuntime/7.0"
+          },
+          {
+            "key": "X-Source",
+            "value": "web"
+          },
+          {
+            "key": "CF-IPCountry",
+            "value": "IN"
+          },
+          {
+            "key": "X-Signature-Kid",
+            "value": "{{signature_kid}}"
+          },
+          {
+            "key": "X-Signature",
+            "value": "{{hmac_signature}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{encrypted_body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{base_url}}/api/v1/registration/email-verification",
+        "description": "Sign plaintext via /dev/sign-body. step=rsa_decrypt\n\n**Expect:** 400 Bad Request (rsa decrypt)"
+      }
+    },
+    {
+      "name": "06 break \u2014 weak password \u2192 400",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const baseUrl = pm.environment.get('base_url') || 'http://localhost:8080';",
+              "const plain = { first_name:'Test', last_name:'User', email:'weak'+Date.now()+'@coindcx.com', password:'short1', purpose:'email_verification', country_short_name:'IN' };",
+              "const res = await pm.sendRequest({",
+              "  url: baseUrl + '/api/v1/dev/prepare-email-verification',",
+              "  method: 'POST',",
+              "  header: { 'Content-Type': 'application/json' },",
+              "  body: { mode: 'raw', raw: JSON.stringify(plain) }",
+              "});",
+              "if (res.code !== 200) { throw new Error('prepare ' + res.code + ' ' + res.text()); }",
+              "const data = res.json();",
+              "pm.environment.set('encrypted_body', data.body);",
+              "pm.environment.set('hmac_signature', data.signature);",
+              "pm.environment.set('signature_kid', data.signature_kid);",
+              "pm.request.body.update({ mode: 'raw', raw: data.body });",
+              "pm.request.headers.upsert({ key: 'X-Signature', value: data.signature });",
+              "pm.request.headers.upsert({ key: 'X-Signature-Kid', value: data.signature_kid });",
+              "console.log('prepared', plain.email, plain.country_short_name || '');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "console.log('EXPECT:', '400 Password is too short');",
+              "console.log('GOT status', pm.response.code, pm.response.text());"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "User-Agent",
+            "value": "PostmanRuntime/7.0"
+          },
+          {
+            "key": "X-Source",
+            "value": "web"
+          },
+          {
+            "key": "CF-IPCountry",
+            "value": "IN"
+          },
+          {
+            "key": "X-Signature-Kid",
+            "value": "{{signature_kid}}"
+          },
+          {
+            "key": "X-Signature",
+            "value": "{{hmac_signature}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{encrypted_body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{base_url}}/api/v1/registration/email-verification",
+        "description": "step=validation_chain field_rules\n\n**Expect:** 400 Password is too short"
+      }
+    },
+    {
+      "name": "07 break \u2014 password letters only \u2192 400",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const baseUrl = pm.environment.get('base_url') || 'http://localhost:8080';",
+              "const plain = { first_name:'Test', last_name:'User', email:'pwdlet'+Date.now()+'@coindcx.com', password:'PasswordOnly', purpose:'email_verification', country_short_name:'IN' };",
+              "const res = await pm.sendRequest({",
+              "  url: baseUrl + '/api/v1/dev/prepare-email-verification',",
+              "  method: 'POST',",
+              "  header: { 'Content-Type': 'application/json' },",
+              "  body: { mode: 'raw', raw: JSON.stringify(plain) }",
+              "});",
+              "if (res.code !== 200) { throw new Error('prepare ' + res.code + ' ' + res.text()); }",
+              "const data = res.json();",
+              "pm.environment.set('encrypted_body', data.body);",
+              "pm.environment.set('hmac_signature', data.signature);",
+              "pm.environment.set('signature_kid', data.signature_kid);",
+              "pm.request.body.update({ mode: 'raw', raw: data.body });",
+              "pm.request.headers.upsert({ key: 'X-Signature', value: data.signature });",
+              "pm.request.headers.upsert({ key: 'X-Signature-Kid', value: data.signature_kid });",
+              "console.log('prepared', plain.email, plain.country_short_name || '');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "console.log('EXPECT:', '400 Password should have at least 1 letter and 1 number');",
+              "console.log('GOT status', pm.response.code, pm.response.text());"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "User-Agent",
+            "value": "PostmanRuntime/7.0"
+          },
+          {
+            "key": "X-Source",
+            "value": "web"
+          },
+          {
+            "key": "CF-IPCountry",
+            "value": "IN"
+          },
+          {
+            "key": "X-Signature-Kid",
+            "value": "{{signature_kid}}"
+          },
+          {
+            "key": "X-Signature",
+            "value": "{{hmac_signature}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{encrypted_body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{base_url}}/api/v1/registration/email-verification",
+        "description": "step=field_rules letter+digit\n\n**Expect:** 400 Password should have at least 1 letter and 1 number"
+      }
+    },
+    {
+      "name": "08 break \u2014 bad first_name \u2192 400",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const baseUrl = pm.environment.get('base_url') || 'http://localhost:8080';",
+              "const plain = { first_name:'Test!!!', last_name:'User', email:'badname'+Date.now()+'@coindcx.com', password:'Password1!', purpose:'email_verification', country_short_name:'IN' };",
+              "const res = await pm.sendRequest({",
+              "  url: baseUrl + '/api/v1/dev/prepare-email-verification',",
+              "  method: 'POST',",
+              "  header: { 'Content-Type': 'application/json' },",
+              "  body: { mode: 'raw', raw: JSON.stringify(plain) }",
+              "});",
+              "if (res.code !== 200) { throw new Error('prepare ' + res.code + ' ' + res.text()); }",
+              "const data = res.json();",
+              "pm.environment.set('encrypted_body', data.body);",
+              "pm.environment.set('hmac_signature', data.signature);",
+              "pm.environment.set('signature_kid', data.signature_kid);",
+              "pm.request.body.update({ mode: 'raw', raw: data.body });",
+              "pm.request.headers.upsert({ key: 'X-Signature', value: data.signature });",
+              "pm.request.headers.upsert({ key: 'X-Signature-Kid', value: data.signature_kid });",
+              "console.log('prepared', plain.email, plain.country_short_name || '');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "console.log('EXPECT:', '400 First name is invalid');",
+              "console.log('GOT status', pm.response.code, pm.response.text());"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "User-Agent",
+            "value": "PostmanRuntime/7.0"
+          },
+          {
+            "key": "X-Source",
+            "value": "web"
+          },
+          {
+            "key": "CF-IPCountry",
+            "value": "IN"
+          },
+          {
+            "key": "X-Signature-Kid",
+            "value": "{{signature_kid}}"
+          },
+          {
+            "key": "X-Signature",
+            "value": "{{hmac_signature}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{encrypted_body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{base_url}}/api/v1/registration/email-verification",
+        "description": "step=field_rules\n\n**Expect:** 400 First name is invalid"
+      }
+    },
+    {
+      "name": "09 break \u2014 disposable mailinator \u2192 400",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const baseUrl = pm.environment.get('base_url') || 'http://localhost:8080';",
+              "const plain = { first_name:'Test', last_name:'User', email:'x'+Date.now()+'@mailinator.com', password:'Password1!', purpose:'email_verification', country_short_name:'IN' };",
+              "const res = await pm.sendRequest({",
+              "  url: baseUrl + '/api/v1/dev/prepare-email-verification',",
+              "  method: 'POST',",
+              "  header: { 'Content-Type': 'application/json' },",
+              "  body: { mode: 'raw', raw: JSON.stringify(plain) }",
+              "});",
+              "if (res.code !== 200) { throw new Error('prepare ' + res.code + ' ' + res.text()); }",
+              "const data = res.json();",
+              "pm.environment.set('encrypted_body', data.body);",
+              "pm.environment.set('hmac_signature', data.signature);",
+              "pm.environment.set('signature_kid', data.signature_kid);",
+              "pm.request.body.update({ mode: 'raw', raw: data.body });",
+              "pm.request.headers.upsert({ key: 'X-Signature', value: data.signature });",
+              "pm.request.headers.upsert({ key: 'X-Signature-Kid', value: data.signature_kid });",
+              "console.log('prepared', plain.email, plain.country_short_name || '');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "console.log('EXPECT:', '400 Disposable email detected');",
+              "console.log('GOT status', pm.response.code, pm.response.text());"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "User-Agent",
+            "value": "PostmanRuntime/7.0"
+          },
+          {
+            "key": "X-Source",
+            "value": "web"
+          },
+          {
+            "key": "CF-IPCountry",
+            "value": "IN"
+          },
+          {
+            "key": "X-Signature-Kid",
+            "value": "{{signature_kid}}"
+          },
+          {
+            "key": "X-Signature",
+            "value": "{{hmac_signature}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{encrypted_body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{base_url}}/api/v1/registration/email-verification",
+        "description": "step=disposable_email\n\n**Expect:** 400 Disposable email detected"
+      }
+    },
+    {
+      "name": "10 break \u2014 country CU block_signup \u2192 400",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const baseUrl = pm.environment.get('base_url') || 'http://localhost:8080';",
+              "const plain = { first_name:'Test', last_name:'User', email:'cu'+Date.now()+'@coindcx.com', password:'Password1!', purpose:'email_verification', country_short_name:'CU' };",
+              "const res = await pm.sendRequest({",
+              "  url: baseUrl + '/api/v1/dev/prepare-email-verification',",
+              "  method: 'POST',",
+              "  header: { 'Content-Type': 'application/json' },",
+              "  body: { mode: 'raw', raw: JSON.stringify(plain) }",
+              "});",
+              "if (res.code !== 200) { throw new Error('prepare ' + res.code + ' ' + res.text()); }",
+              "const data = res.json();",
+              "pm.environment.set('encrypted_body', data.body);",
+              "pm.environment.set('hmac_signature', data.signature);",
+              "pm.environment.set('signature_kid', data.signature_kid);",
+              "pm.request.body.update({ mode: 'raw', raw: data.body });",
+              "pm.request.headers.upsert({ key: 'X-Signature', value: data.signature });",
+              "pm.request.headers.upsert({ key: 'X-Signature-Kid', value: data.signature_kid });",
+              "console.log('prepared', plain.email, plain.country_short_name || '');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "console.log('EXPECT:', '400 not accepting new registrations from your country');",
+              "console.log('GOT status', pm.response.code, pm.response.text());"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "User-Agent",
+            "value": "PostmanRuntime/7.0"
+          },
+          {
+            "key": "X-Source",
+            "value": "web"
+          },
+          {
+            "key": "CF-IPCountry",
+            "value": "IN"
+          },
+          {
+            "key": "X-Signature-Kid",
+            "value": "{{signature_kid}}"
+          },
+          {
+            "key": "X-Signature",
+            "value": "{{hmac_signature}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{encrypted_body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{base_url}}/api/v1/registration/email-verification",
+        "description": "step=country_signup\n\n**Expect:** 400 not accepting new registrations from your country"
+      }
+    },
+    {
+      "name": "11 break \u2014 country ZZ not in map \u2192 400",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const baseUrl = pm.environment.get('base_url') || 'http://localhost:8080';",
+              "const plain = { first_name:'Test', last_name:'User', email:'zz'+Date.now()+'@coindcx.com', password:'Password1!', purpose:'email_verification', country_short_name:'ZZ' };",
+              "const res = await pm.sendRequest({",
+              "  url: baseUrl + '/api/v1/dev/prepare-email-verification',",
+              "  method: 'POST',",
+              "  header: { 'Content-Type': 'application/json' },",
+              "  body: { mode: 'raw', raw: JSON.stringify(plain) }",
+              "});",
+              "if (res.code !== 200) { throw new Error('prepare ' + res.code + ' ' + res.text()); }",
+              "const data = res.json();",
+              "pm.environment.set('encrypted_body', data.body);",
+              "pm.environment.set('hmac_signature', data.signature);",
+              "pm.environment.set('signature_kid', data.signature_kid);",
+              "pm.request.body.update({ mode: 'raw', raw: data.body });",
+              "pm.request.headers.upsert({ key: 'X-Signature', value: data.signature });",
+              "pm.request.headers.upsert({ key: 'X-Signature-Kid', value: data.signature_kid });",
+              "console.log('prepared', plain.email, plain.country_short_name || '');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "console.log('EXPECT:', '400 Invalid Country');",
+              "console.log('GOT status', pm.response.code, pm.response.text());"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "User-Agent",
+            "value": "PostmanRuntime/7.0"
+          },
+          {
+            "key": "X-Source",
+            "value": "web"
+          },
+          {
+            "key": "CF-IPCountry",
+            "value": "IN"
+          },
+          {
+            "key": "X-Signature-Kid",
+            "value": "{{signature_kid}}"
+          },
+          {
+            "key": "X-Signature",
+            "value": "{{hmac_signature}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{encrypted_body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{base_url}}/api/v1/registration/email-verification",
+        "description": "step=country_signup\n\n**Expect:** 400 Invalid Country"
+      }
+    },
+    {
+      "name": "12 break \u2014 CF-IPCountry KP \u2192 400",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const baseUrl = pm.environment.get('base_url') || 'http://localhost:8080';",
+              "const plain = { first_name:'Test', last_name:'User', email:'kp'+Date.now()+'@coindcx.com', password:'Password1!', purpose:'email_verification', country_short_name:'IN' };",
+              "const res = await pm.sendRequest({",
+              "  url: baseUrl + '/api/v1/dev/prepare-email-verification',",
+              "  method: 'POST',",
+              "  header: { 'Content-Type': 'application/json' },",
+              "  body: { mode: 'raw', raw: JSON.stringify(plain) }",
+              "});",
+              "if (res.code !== 200) { throw new Error('prepare ' + res.code + ' ' + res.text()); }",
+              "const data = res.json();",
+              "pm.environment.set('encrypted_body', data.body);",
+              "pm.environment.set('hmac_signature', data.signature);",
+              "pm.environment.set('signature_kid', data.signature_kid);",
+              "pm.request.body.update({ mode: 'raw', raw: data.body });",
+              "pm.request.headers.upsert({ key: 'X-Signature', value: data.signature });",
+              "pm.request.headers.upsert({ key: 'X-Signature-Kid', value: data.signature_kid });",
+              "console.log('prepared', plain.email, plain.country_short_name || '');",
+              "pm.request.headers.upsert({ key: 'CF-IPCountry', value: 'KP' });"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "console.log('EXPECT:', '400 not accepting... (IP country)');",
+              "console.log('GOT status', pm.response.code, pm.response.text());"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "User-Agent",
+            "value": "PostmanRuntime/7.0"
+          },
+          {
+            "key": "X-Source",
+            "value": "web"
+          },
+          {
+            "key": "CF-IPCountry",
+            "value": "KP"
+          },
+          {
+            "key": "X-Signature-Kid",
+            "value": "{{signature_kid}}"
+          },
+          {
+            "key": "X-Signature",
+            "value": "{{hmac_signature}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{encrypted_body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{base_url}}/api/v1/registration/email-verification",
+        "description": "IP geo restricted. Body country IN ok.\n\n**Expect:** 400 not accepting... (IP country)"
+      }
+    },
+    {
+      "name": "13 break \u2014 CF-IPCountry CU \u2192 400",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const baseUrl = pm.environment.get('base_url') || 'http://localhost:8080';",
+              "const plain = { first_name:'Test', last_name:'User', email:'ipcu'+Date.now()+'@coindcx.com', password:'Password1!', purpose:'email_verification', country_short_name:'IN' };",
+              "const res = await pm.sendRequest({",
+              "  url: baseUrl + '/api/v1/dev/prepare-email-verification',",
+              "  method: 'POST',",
+              "  header: { 'Content-Type': 'application/json' },",
+              "  body: { mode: 'raw', raw: JSON.stringify(plain) }",
+              "});",
+              "if (res.code !== 200) { throw new Error('prepare ' + res.code + ' ' + res.text()); }",
+              "const data = res.json();",
+              "pm.environment.set('encrypted_body', data.body);",
+              "pm.environment.set('hmac_signature', data.signature);",
+              "pm.environment.set('signature_kid', data.signature_kid);",
+              "pm.request.body.update({ mode: 'raw', raw: data.body });",
+              "pm.request.headers.upsert({ key: 'X-Signature', value: data.signature });",
+              "pm.request.headers.upsert({ key: 'X-Signature-Kid', value: data.signature_kid });",
+              "console.log('prepared', plain.email, plain.country_short_name || '');",
+              "pm.request.headers.upsert({ key: 'CF-IPCountry', value: 'CU' });"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "console.log('EXPECT:', '400 not accepting... (IP country CU)');",
+              "console.log('GOT status', pm.response.code, pm.response.text());"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "User-Agent",
+            "value": "PostmanRuntime/7.0"
+          },
+          {
+            "key": "X-Source",
+            "value": "web"
+          },
+          {
+            "key": "CF-IPCountry",
+            "value": "CU"
+          },
+          {
+            "key": "X-Signature-Kid",
+            "value": "{{signature_kid}}"
+          },
+          {
+            "key": "X-Signature",
+            "value": "{{hmac_signature}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{encrypted_body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{base_url}}/api/v1/registration/email-verification",
+        "description": "IP geo block_signup\n\n**Expect:** 400 not accepting... (IP country CU)"
+      }
+    },
+    {
+      "name": "14 break \u2014 OTP rate limit spam \u2192 429",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const baseUrl = pm.environment.get('base_url') || 'http://localhost:8080';",
+              "let email = pm.environment.get('rate_limit_email');",
+              "if (!email) { email = 'rl' + Date.now() + '@coindcx.com'; pm.environment.set('rate_limit_email', email); }",
+              "const plain = { first_name:'Test', last_name:'User', email, password:'Password1!', purpose:'email_verification', country_short_name:'IN' };",
+              "const res = await pm.sendRequest({ url: baseUrl + '/api/v1/dev/prepare-email-verification', method:'POST', header:{'Content-Type':'application/json'}, body:{ mode:'raw', raw: JSON.stringify(plain) }});",
+              "if (res.code !== 200) throw new Error(res.text());",
+              "const data = res.json();",
+              "pm.environment.set('encrypted_body', data.body);",
+              "pm.environment.set('hmac_signature', data.signature);",
+              "pm.environment.set('signature_kid', data.signature_kid);",
+              "pm.request.body.update({ mode:'raw', raw: data.body });",
+              "pm.request.headers.upsert({ key:'X-Signature', value: data.signature });",
+              "pm.request.headers.upsert({ key:'X-Signature-Kid', value: data.signature_kid });",
+              "console.log('rate-limit email', email, '\u2014 send repeatedly');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "console.log('EXPECT:', '200 first times, then 429');",
+              "console.log('GOT status', pm.response.code, pm.response.text());"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "User-Agent",
+            "value": "PostmanRuntime/7.0"
+          },
+          {
+            "key": "X-Source",
+            "value": "web"
+          },
+          {
+            "key": "CF-IPCountry",
+            "value": "IN"
+          },
+          {
+            "key": "X-Signature-Kid",
+            "value": "{{signature_kid}}"
+          },
+          {
+            "key": "X-Signature",
+            "value": "{{hmac_signature}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{encrypted_body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{base_url}}/api/v1/registration/email-verification",
+        "description": "Reuse env rate_limit_email. Send 6+ times fast. Email OTP max 5 / 25s.\n\n**Expect:** 200 first times, then 429"
+      }
+    }
+  ]
+}

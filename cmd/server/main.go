@@ -18,6 +18,7 @@ import (
 	"github.com/coindcx/dcx-auth-go/internal/platform/analytics"
 	"github.com/coindcx/dcx-auth-go/internal/platform/email"
 	"github.com/coindcx/dcx-auth-go/internal/platform/geoip"
+	jwtpkg "github.com/coindcx/dcx-auth-go/internal/platform/jwt"
 	"github.com/coindcx/dcx-auth-go/internal/platform/logger"
 	"github.com/coindcx/dcx-auth-go/internal/platform/postgres"
 	redisplatform "github.com/coindcx/dcx-auth-go/internal/platform/redis"
@@ -82,10 +83,27 @@ func main() {
 		"keys", len(appConfig.Security.RSAKeys),
 	)
 
+	jwtKeyStore, err := jwtpkg.LoadKeyStore(
+		appConfig.Security.JWTSecrets,
+		appConfig.Security.ActiveJWTKid,
+		appConfig.Security.JWTExpiryWeb,
+		appConfig.Security.JWTExpiryApp,
+	)
+	if err != nil {
+		appLogger.Error("jwt keystore init failed", "err", err)
+		os.Exit(1)
+	}
+	appLogger.Info("jwt keystore loaded",
+		"active_jwt_kid", jwtKeyStore.ActiveKid(),
+		"secrets", len(appConfig.Security.JWTSecrets),
+	)
+
 	userDAO := dao.NewUserDAO(dbPool)
 	userRepository := repository.NewUserRepository(userDAO)
 	leadDAO := dao.NewLeadDAO(dbPool)
 	leadRepository := repository.NewLeadRepository(leadDAO)
+	deviceDAO := dao.NewDeviceDAO(dbPool)
+	deviceRepository := repository.NewDeviceRepository(deviceDAO)
 	registrationSessionRepository := repository.NewRegistrationSessionRepository(
 		redisClient,
 		appConfig.Redis,
@@ -137,6 +155,21 @@ func main() {
 		appLogger,
 	)
 
+	emailOTPVerificationService := service.NewEmailOTPVerificationService(
+		userRepository,
+		leadRepository,
+		deviceRepository,
+		registrationSessionRepository,
+		jwtKeyStore,
+		analyticsPublisher,
+		accessLogRecorder,
+		appLogger,
+	)
+	emailOTPVerificationController := controller.NewEmailOTPVerificationController(
+		emailOTPVerificationService,
+		appLogger,
+	)
+
 	router := chi.NewRouter()
 	router.Use(chimiddleware.RequestID)
 	router.Use(chimiddleware.RealIP)
@@ -181,21 +214,41 @@ func main() {
 				devPrepareController.PrepareEmailVerification,
 			)
 			apiRouter.Post(
+				"/dev/prepare-email-otp-verification",
+				devPrepareController.PrepareEmailOTPVerification,
+			)
+			apiRouter.Post(
 				"/dev/sign-body",
 				devPrepareController.SignBody,
 			)
 		}
 
 		apiRouter.Group(func(secured chi.Router) {
-			// Order: capture → hard signature on encrypted body → always RSA decrypt → device → handler
+			// Shared: capture → HMAC on raw body
 			secured.Use(middleware.CaptureRawBody(appLogger))
 			secured.Use(middleware.RequireSignature(signatureKeyStore, appLogger))
-			secured.Use(middleware.DecryptEncryptedParams(rsaKeyStore, appLogger))
-			secured.Use(middleware.SetDevice(appLogger, geoResolver))
-			secured.Post(
-				"/registration/email-verification",
-				emailVerificationController.RequestEmailOTP,
-			)
+
+			// API-1: RSA decrypt signup PII → device → request email OTP
+			secured.Group(func(emailOTPRequest chi.Router) {
+				emailOTPRequest.Use(middleware.DecryptEncryptedParams(
+					rsaKeyStore, appLogger, middleware.SignupPIIFields...,
+				))
+				emailOTPRequest.Use(middleware.SetDevice(appLogger, geoResolver))
+				emailOTPRequest.Post(
+					"/registration/email-verification",
+					emailVerificationController.RequestEmailOTP,
+				)
+			})
+
+			// API-2: plaintext token+OTP (no RSA fields) → device → verify + JWT
+			secured.Group(func(emailOTPVerify chi.Router) {
+				emailOTPVerify.Use(middleware.DecryptEncryptedParams(rsaKeyStore, appLogger))
+				emailOTPVerify.Use(middleware.SetDevice(appLogger, geoResolver))
+				emailOTPVerify.Post(
+					"/registration/email-otp-verification",
+					emailOTPVerificationController.VerifyAndComplete,
+				)
+			})
 		})
 	})
 

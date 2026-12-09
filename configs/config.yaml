@@ -66,6 +66,15 @@ security:
     - kid: "2024-b"
       private_key_path: "keys/rsa-2024-b.pem"
       public_key_path: "keys/rsa-2024-b.pub.pem"
+  # Session JWT (HS256 + kid) — not the same as request-body signature secrets.
+  active_jwt_kid: "jwt-2024-a"
+  jwt_secrets:
+    - kid: "jwt-2024-a"
+      secret: "session_jwt_hmac_secret_dev_only_change_me"
+    - kid: "jwt-2024-b"
+      secret: "session_jwt_hmac_secret_previous_dev_only"
+  jwt_expiry_web: "36h"
+  jwt_expiry_app: "10d"
 
 logging:
   level: "info"

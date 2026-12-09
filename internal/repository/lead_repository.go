@@ -11,6 +11,7 @@ import (
 // LeadRepository persists signup funnel leads.
 type LeadRepository interface {
 	UpsertSignupLead(ctx context.Context, lead *domain.Lead) error
+	MarkLeadVerified(ctx context.Context, email, userID, source string) error
 }
 
 type leadRepository struct {
@@ -30,4 +31,9 @@ func (repo *leadRepository) UpsertSignupLead(ctx context.Context, lead *domain.L
 		lead.Status = domain.LeadStatusInit
 	}
 	return repo.leadDAO.UpsertByEmail(ctx, lead)
+}
+
+func (repo *leadRepository) MarkLeadVerified(ctx context.Context, email, userID, _ string) error {
+	email = strings.ToLower(strings.TrimSpace(email))
+	return repo.leadDAO.MarkVerifiedByEmail(ctx, email, userID)
 }

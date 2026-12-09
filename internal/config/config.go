@@ -93,6 +93,11 @@ type SecurityConfig struct {
 	SignatureSecrets   []SignatureSecretConfig `yaml:"signature_secrets"`
 	ActiveEncryptKid   string                  `yaml:"active_encrypt_kid"`
 	RSAKeys            []RSAKeyConfig          `yaml:"rsa_keys"`
+	// Session JWT (HS256 + kid) — separate from request-body signature secrets.
+	ActiveJWTKid string                  `yaml:"active_jwt_kid"`
+	JWTSecrets   []SignatureSecretConfig `yaml:"jwt_secrets"`
+	JWTExpiryWeb string                  `yaml:"jwt_expiry_web"`
+	JWTExpiryApp string                  `yaml:"jwt_expiry_app"`
 	// DevPrepareEnabled exposes local-only helper to RSA-encrypt + HMAC for Postman.
 	// NEVER enable in production.
 	DevPrepareEnabled bool `yaml:"dev_prepare_enabled"`
@@ -152,6 +157,15 @@ func (c *Config) validate() error {
 	}
 	if len(c.Security.RSAKeys) == 0 {
 		return fmt.Errorf("security.rsa_keys required")
+	}
+	if len(c.Security.JWTSecrets) == 0 {
+		return fmt.Errorf("security.jwt_secrets required (session JWT HS256)")
+	}
+	if c.Security.JWTExpiryWeb == "" {
+		c.Security.JWTExpiryWeb = "36h"
+	}
+	if c.Security.JWTExpiryApp == "" {
+		c.Security.JWTExpiryApp = "10d"
 	}
 	return nil
 }

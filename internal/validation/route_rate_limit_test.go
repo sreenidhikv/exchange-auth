@@ -35,12 +35,32 @@ func (stub *stubRegistrationSessionRepository) SaveSignupDraft(context.Context, 
 	return nil
 }
 
+func (stub *stubRegistrationSessionRepository) GetRegistrationSession(context.Context, string) (string, error) {
+	return "", nil
+}
+
+func (stub *stubRegistrationSessionRepository) GetSignupDraft(context.Context, string) (*dto.SignupDraft, error) {
+	return nil, nil
+}
+
+func (stub *stubRegistrationSessionRepository) MatchAndConsumeEmailOTP(context.Context, string, string) error {
+	return nil
+}
+
+func (stub *stubRegistrationSessionRepository) ClearSignupKeys(context.Context, string, string) error {
+	return nil
+}
+
 func (stub *stubRegistrationSessionRepository) TryAcquireSuspiciousAlertCooldown(context.Context, string) (bool, error) {
 	return false, nil
 }
 
 func (stub *stubRegistrationSessionRepository) StageSignupCommsEmail(context.Context, string, repository.SignupCommsEntry) error {
 	return nil
+}
+
+func (stub *stubRegistrationSessionRepository) TakeSignupCommsEmail(context.Context, string) (*repository.SignupCommsEntry, error) {
+	return nil, nil
 }
 
 func TestRouteRateLimitValidator(t *testing.T) {

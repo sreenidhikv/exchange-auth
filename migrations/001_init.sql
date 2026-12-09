@@ -8,7 +8,6 @@ CREATE TABLE IF NOT EXISTS users (
     last_name       TEXT NOT NULL DEFAULT '',
     account_verified BOOLEAN NOT NULL DEFAULT FALSE,
     eid             TEXT,
-    phone_number    TEXT,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

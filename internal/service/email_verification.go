@@ -219,9 +219,6 @@ func (service *EmailVerificationService) scheduleLeadUpsert(
 	}
 	country := strings.ToUpper(strings.TrimSpace(userPayload.CountryShortName))
 	if country == "" {
-		country = strings.ToUpper(strings.TrimSpace(userPayload.PhoneCountryShortName))
-	}
-	if country == "" {
 		country = deviceDetails.CountryCode
 	}
 	if country == "" {

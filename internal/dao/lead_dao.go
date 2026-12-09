@@ -32,11 +32,11 @@ func (leadDAO *LeadDAO) UpsertByEmail(ctx context.Context, lead *domain.Lead) er
 
 	const query = `
 		INSERT INTO leads (
-			id, user_id, first_name, last_name, email, phone_number, country,
+			id, user_id, first_name, last_name, email, country,
 			referral, eid, source, status, created_at, updated_at
 		) VALUES (
-			$1, $2, $3, $4, $5, $6, $7,
-			$8, $9, $10, $11, $12, $13
+			$1, $2, $3, $4, $5, $6,
+			$7, $8, $9, $10, $11, $12
 		)
 		ON CONFLICT (email) DO UPDATE SET
 			user_id = COALESCE(EXCLUDED.user_id, leads.user_id),
@@ -51,10 +51,6 @@ func (leadDAO *LeadDAO) UpsertByEmail(ctx context.Context, lead *domain.Lead) er
 	var userID any
 	if lead.UserID != "" {
 		userID = lead.UserID
-	}
-	var phoneNumber any
-	if lead.PhoneNumber != "" {
-		phoneNumber = lead.PhoneNumber
 	}
 	var referral any
 	if lead.Referral != "" {
@@ -71,7 +67,6 @@ func (leadDAO *LeadDAO) UpsertByEmail(ctx context.Context, lead *domain.Lead) er
 		lead.FirstName,
 		lead.LastName,
 		lead.Email,
-		phoneNumber,
 		lead.Country,
 		referral,
 		lead.EID,
@@ -84,4 +79,34 @@ func (leadDAO *LeadDAO) UpsertByEmail(ctx context.Context, lead *domain.Lead) er
 		return fmt.Errorf("upsert lead: %w", err)
 	}
 	return nil
+}
+
+// MarkVerifiedByEmail advances funnel status without wiping name fields.
+func (leadDAO *LeadDAO) MarkVerifiedByEmail(ctx context.Context, email, userID string) error {
+	const query = `
+		UPDATE leads
+		SET user_id = COALESCE($2::uuid, user_id),
+		    status = $3,
+		    updated_at = $4
+		WHERE email = $1
+	`
+	_, err := leadDAO.dbPool.Exec(
+		ctx,
+		query,
+		email,
+		nullableUUID(userID),
+		domain.LeadStatusVerified,
+		time.Now().UTC(),
+	)
+	if err != nil {
+		return fmt.Errorf("mark lead verified: %w", err)
+	}
+	return nil
+}
+
+func nullableUUID(value string) any {
+	if value == "" {
+		return nil
+	}
+	return value
 }

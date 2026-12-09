@@ -21,14 +21,12 @@ type DevPrepareController struct {
 }
 
 type devPrepareRequest struct {
-	FirstName             string `json:"first_name"`
-	LastName              string `json:"last_name"`
-	Email                 string `json:"email"`
-	Password              string `json:"password"`
-	Purpose               string `json:"purpose"`
-	CountryShortName      string `json:"country_short_name"`
-	PhoneCountryShortName string `json:"phone_country_short_name"`
-	PhoneNumber           string `json:"phone_number"`
+	FirstName        string `json:"first_name"`
+	LastName         string `json:"last_name"`
+	Email            string `json:"email"`
+	Password         string `json:"password"`
+	Purpose          string `json:"purpose"`
+	CountryShortName string `json:"country_short_name"`
 }
 
 type devPrepareResponse struct {
@@ -116,17 +114,6 @@ func (controller *DevPrepareController) PrepareEmailVerification(
 		"purpose":            request.Purpose,
 		"country_short_name": request.CountryShortName,
 	}
-	if strings.TrimSpace(request.PhoneCountryShortName) != "" {
-		userObject["phone_country_short_name"] = request.PhoneCountryShortName
-	}
-	if strings.TrimSpace(request.PhoneNumber) != "" {
-		encPhone, err := controller.encryptField(request.PhoneNumber, encryptKid)
-		if err != nil {
-			controller.fail(responseWriter, err)
-			return
-		}
-		userObject["phone_number"] = encPhone
-	}
 
 	payload := map[string]any{"user": userObject}
 	bodyBytes, err := json.Marshal(payload)
@@ -165,6 +152,66 @@ func (controller *DevPrepareController) encryptField(plain, kid string) (string,
 		return "", err
 	}
 	return fmt.Sprintf("%s.%s", usedKid, ciphertext), nil
+}
+
+// PrepareEmailOTPVerification POST /api/v1/dev/prepare-email-otp-verification
+// Builds plaintext token+OTP body + HMAC (no RSA — API-2 fields are not encrypted).
+func (controller *DevPrepareController) PrepareEmailOTPVerification(
+	responseWriter http.ResponseWriter,
+	httpRequest *http.Request,
+) {
+	var request struct {
+		Token    string `json:"token"`
+		EmailOTP string `json:"email_otp"`
+		Purpose  string `json:"purpose"`
+		Email    string `json:"email"`
+	}
+	if err := json.NewDecoder(httpRequest.Body).Decode(&request); err != nil {
+		writeJSON(responseWriter, http.StatusBadRequest, map[string]any{
+			"code": 400, "status": "error", "message": "Bad Request",
+		})
+		return
+	}
+	request.Token = strings.TrimSpace(request.Token)
+	request.EmailOTP = strings.TrimSpace(request.EmailOTP)
+	if request.Token == "" || request.EmailOTP == "" {
+		writeJSON(responseWriter, http.StatusBadRequest, map[string]any{
+			"code": 400, "status": "error", "message": "token and email_otp required",
+		})
+		return
+	}
+	if request.Purpose == "" {
+		request.Purpose = "email_otp_verification"
+	}
+
+	userObject := map[string]any{
+		"token":     request.Token,
+		"email_otp": request.EmailOTP,
+		"purpose":   request.Purpose,
+	}
+	if strings.TrimSpace(request.Email) != "" {
+		userObject["email"] = strings.TrimSpace(request.Email)
+	}
+	bodyBytes, err := json.Marshal(map[string]any{"user": userObject})
+	if err != nil {
+		controller.fail(responseWriter, err)
+		return
+	}
+	digest, signatureKid, err := controller.signatureKeyStore.SignBodyHMAC(bodyBytes, "")
+	if err != nil {
+		controller.fail(responseWriter, err)
+		return
+	}
+	steplog.Info(controller.logger, "dev_prepare", "email-otp-verification body ready",
+		"signature_kid", signatureKid,
+		"token_preview", steplog.Preview(request.Token, 12),
+	)
+	writeJSON(responseWriter, http.StatusOK, map[string]any{
+		"body":           string(bodyBytes),
+		"signature":      digest,
+		"signature_kid":  signatureKid,
+		"request_path":   "/api/v1/registration/email-otp-verification",
+	})
 }
 
 // SignBody POST /api/v1/dev/sign-body — HMAC an arbitrary raw JSON string (local break-case tests).

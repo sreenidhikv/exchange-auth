@@ -3,22 +3,25 @@ package repository
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/coindcx/dcx-auth-go/internal/config"
+	"github.com/coindcx/dcx-auth-go/internal/domain"
 	"github.com/coindcx/dcx-auth-go/internal/dto"
 	goredis "github.com/redis/go-redis/v9"
 )
 
 const (
 	redisPurposeEmailOTP            = "signupRequestEmailOTP"
-	redisPurposeRegistrationSession = "emailMobileSignupRequestData"
-	redisPurposeSignupDraft         = "emailMobileSignupDraft"
+	redisPurposeRegistrationSession = "emailSignupRequestData"
+	redisPurposeSignupDraft         = "emailSignupDraft"
 	redisPurposeRouteRateLimit      = "api::v1::registration::email-verification"
 	redisPurposeSuspiciousAlert     = "suspiciousRegistrationAlert"
 	redisPurposeSignupCommsPending  = "signupCommsPending"
 	RegistrationSessionStateInit    = "init"
+	RegistrationSessionStateEmail   = "email"
 )
 
 // SignupCommsEntry is one staged OTP send for later Communications flush (Node SignupCommsAudit).
@@ -37,10 +40,14 @@ type RegistrationSessionRepository interface {
 	SaveEmailOTP(ctx context.Context, email, otp string) error
 	SaveRegistrationSession(ctx context.Context, requestToken, state string) error
 	SaveSignupDraft(ctx context.Context, requestToken string, draft dto.SignupDraft) error
-	// TryAcquireSuspiciousAlertCooldown is SET NX — true once per cooldown window (Node rateLimitKey).
+	GetRegistrationSession(ctx context.Context, requestToken string) (string, error)
+	GetSignupDraft(ctx context.Context, requestToken string) (*dto.SignupDraft, error)
+	MatchAndConsumeEmailOTP(ctx context.Context, email, otp string) error
+	ClearSignupKeys(ctx context.Context, requestToken, email string) error
 	TryAcquireSuspiciousAlertCooldown(ctx context.Context, userID string) (bool, error)
-	// StageSignupCommsEmail holds OTP audit until user exists (flush on final signup).
 	StageSignupCommsEmail(ctx context.Context, requestToken string, entry SignupCommsEntry) error
+	// TakeSignupCommsEmail pops staged email OTP audit for flush (best-effort).
+	TakeSignupCommsEmail(ctx context.Context, requestToken string) (*SignupCommsEntry, error)
 }
 
 type registrationSessionRepository struct {
@@ -118,6 +125,67 @@ func (repo *registrationSessionRepository) SaveSignupDraft(ctx context.Context, 
 	return nil
 }
 
+func (repo *registrationSessionRepository) GetRegistrationSession(ctx context.Context, requestToken string) (string, error) {
+	sessionKey := repo.buildKey(redisPurposeRegistrationSession, requestToken)
+	state, err := repo.redisClient.Get(ctx, sessionKey).Result()
+	if errors.Is(err, goredis.Nil) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("get registration session: %w", err)
+	}
+	return state, nil
+}
+
+func (repo *registrationSessionRepository) GetSignupDraft(ctx context.Context, requestToken string) (*dto.SignupDraft, error) {
+	draftKey := repo.buildKey(redisPurposeSignupDraft, requestToken)
+	payload, err := repo.redisClient.Get(ctx, draftKey).Bytes()
+	if errors.Is(err, goredis.Nil) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get signup draft: %w", err)
+	}
+	var draft dto.SignupDraft
+	if err := json.Unmarshal(payload, &draft); err != nil {
+		return nil, fmt.Errorf("unmarshal signup draft: %w", err)
+	}
+	return &draft, nil
+}
+
+func (repo *registrationSessionRepository) MatchAndConsumeEmailOTP(ctx context.Context, email, otp string) error {
+	otpKey := repo.buildKey(redisPurposeEmailOTP, email)
+	storedOTP, err := repo.redisClient.Get(ctx, otpKey).Result()
+	if errors.Is(err, goredis.Nil) {
+		return domain.NewAppError(422, "Invalid Email OTP", "error", domain.ErrValidation)
+	}
+	if err != nil {
+		return fmt.Errorf("get email otp: %w", err)
+	}
+	if storedOTP != otp {
+		return domain.NewAppError(422, "Invalid Email OTP", "error", domain.ErrValidation)
+	}
+	if err := repo.redisClient.Del(ctx, otpKey).Err(); err != nil {
+		return fmt.Errorf("consume email otp: %w", err)
+	}
+	return nil
+}
+
+func (repo *registrationSessionRepository) ClearSignupKeys(ctx context.Context, requestToken, email string) error {
+	keys := []string{
+		repo.buildKey(redisPurposeRegistrationSession, requestToken),
+		repo.buildKey(redisPurposeSignupDraft, requestToken),
+		repo.buildKey(redisPurposeSignupCommsPending, requestToken),
+	}
+	if email != "" {
+		keys = append(keys, repo.buildKey(redisPurposeEmailOTP, email))
+	}
+	if err := repo.redisClient.Del(ctx, keys...).Err(); err != nil {
+		return fmt.Errorf("clear signup keys: %w", err)
+	}
+	return nil
+}
+
 func (repo *registrationSessionRepository) TryAcquireSuspiciousAlertCooldown(
 	ctx context.Context,
 	userID string,
@@ -163,4 +231,25 @@ func (repo *registrationSessionRepository) StageSignupCommsEmail(
 		return fmt.Errorf("stage signup comms expire: %w", err)
 	}
 	return nil
+}
+
+func (repo *registrationSessionRepository) TakeSignupCommsEmail(
+	ctx context.Context,
+	requestToken string,
+) (*SignupCommsEntry, error) {
+	hashKey := repo.buildKey(redisPurposeSignupCommsPending, requestToken)
+	raw, err := repo.redisClient.HGet(ctx, hashKey, "email").Result()
+	if errors.Is(err, goredis.Nil) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("take signup comms: %w", err)
+	}
+	_ = repo.redisClient.Del(ctx, hashKey).Err()
+
+	var entry SignupCommsEntry
+	if err := json.Unmarshal([]byte(raw), &entry); err != nil {
+		return nil, fmt.Errorf("unmarshal signup comms: %w", err)
+	}
+	return &entry, nil
 }

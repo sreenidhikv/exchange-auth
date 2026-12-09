@@ -12,8 +12,16 @@ import (
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
 )
 
-// DecryptEncryptedParams always RSA-OAEP-SHA256 decrypts signup PII + password.
-func DecryptEncryptedParams(keyStore *rsaplatform.KeyStore, logger *slog.Logger) func(http.Handler) http.Handler {
+// SignupPIIFields are RSA-required on email-verification (API-1).
+var SignupPIIFields = []string{"email", "first_name", "last_name", "password"}
+
+// DecryptEncryptedParams RSA-OAEP-SHA256 decrypts the listed user fields.
+// Pass no fields (or nil) when the route body is plaintext (e.g. OTP verify).
+func DecryptEncryptedParams(
+	keyStore *rsaplatform.KeyStore,
+	logger *slog.Logger,
+	requiredFields ...string,
+) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(responseWriter http.ResponseWriter, httpRequest *http.Request) {
 			requestID := chimiddleware.GetReqID(httpRequest.Context())
@@ -44,10 +52,10 @@ func DecryptEncryptedParams(keyStore *rsaplatform.KeyStore, logger *slog.Logger)
 				"request_id", requestID,
 				"path", path,
 				"header_kid", headerKid,
-				"fields", []string{"email", "first_name", "last_name", "password"},
+				"fields", requiredFields,
 			)
 
-			decryptedMeta, err := decryptRequiredFields(keyStore, target, headerKid)
+			decryptedMeta, err := decryptRequiredFields(keyStore, target, headerKid, requiredFields)
 			if err != nil {
 				steplog.Warn(logger, "rsa_decrypt", "decrypt failed",
 					"request_id", requestID, "path", path, "err", err)
@@ -72,11 +80,8 @@ func DecryptEncryptedParams(keyStore *rsaplatform.KeyStore, logger *slog.Logger)
 				"path", path,
 				"decrypted", decryptedMeta,
 				"email", stringFromMap(target, "email"),
-				"first_name", stringFromMap(target, "first_name"),
-				"last_name", stringFromMap(target, "last_name"),
-				"password", steplog.RedactSecret(stringFromMap(target, "password")),
 				"purpose", stringFromMap(target, "purpose"),
-				"country_short_name", stringFromMap(target, "country_short_name"),
+				"token", steplog.Preview(stringFromMap(target, "token"), 12),
 			)
 			next.ServeHTTP(responseWriter, httpRequest)
 		})
@@ -102,23 +107,18 @@ func decryptRequiredFields(
 	keyStore *rsaplatform.KeyStore,
 	target map[string]any,
 	headerKid string,
+	requiredFields []string,
 ) ([]decryptFieldMeta, error) {
-	meta := make([]decryptFieldMeta, 0, 5)
-	for _, fieldName := range []string{"email", "first_name", "last_name", "password"} {
+	if len(requiredFields) == 0 {
+		return nil, nil
+	}
+	meta := make([]decryptFieldMeta, 0, len(requiredFields))
+	for _, fieldName := range requiredFields {
 		fieldMeta, err := decryptRequiredField(keyStore, target, fieldName, headerKid)
 		if err != nil {
 			return nil, err
 		}
 		meta = append(meta, fieldMeta)
-	}
-	if raw, ok := target["phone_number"]; ok && raw != nil {
-		if text, ok := raw.(string); ok && strings.TrimSpace(text) != "" {
-			fieldMeta, err := decryptRequiredField(keyStore, target, "phone_number", headerKid)
-			if err != nil {
-				return nil, err
-			}
-			meta = append(meta, fieldMeta)
-		}
 	}
 	return meta, nil
 }

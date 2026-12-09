@@ -41,15 +41,9 @@ func (validator *CountrySignupValidator) Validate(
 	request dto.EmailVerificationRequest,
 ) error {
 	countryShortName := normalizeCountry(request.User.CountryShortName)
-	phoneCountryShortName := normalizeCountry(request.User.PhoneCountryShortName)
 
 	if countryShortName != "" {
 		if err := validator.validateBodyCountry(countryShortName); err != nil {
-			return err
-		}
-	}
-	if phoneCountryShortName != "" {
-		if err := validator.validateBodyCountry(phoneCountryShortName); err != nil {
 			return err
 		}
 	}

@@ -23,7 +23,7 @@ func NewUserDAO(dbPool *pgxpool.Pool) *UserDAO {
 func (userDAO *UserDAO) FindByEmailNormalized(ctx context.Context, emailNormalized string) (*domain.User, error) {
 	const query = `
 		SELECT id, email, email_normalized, password_hash, first_name, last_name,
-		       account_verified, COALESCE(eid, ''), COALESCE(phone_number, ''),
+		       account_verified, COALESCE(eid, ''),
 		       created_at, updated_at
 		FROM users
 		WHERE email_normalized = $1
@@ -40,7 +40,6 @@ func (userDAO *UserDAO) FindByEmailNormalized(ctx context.Context, emailNormaliz
 		&user.LastName,
 		&user.AccountVerified,
 		&user.EID,
-		&user.PhoneNumber,
 		&user.CreatedAt,
 		&user.UpdatedAt,
 	)
@@ -58,8 +57,8 @@ func (userDAO *UserDAO) Create(ctx context.Context, user *domain.User) error {
 	const query = `
 		INSERT INTO users (
 			id, email, email_normalized, password_hash, first_name, last_name,
-			account_verified, eid, phone_number, created_at, updated_at
-		) VALUES ($1,$2,$3,$4,$5,$6,$7,NULLIF($8,''),NULLIF($9,''),$10,$11)
+			account_verified, eid, created_at, updated_at
+		) VALUES ($1,$2,$3,$4,$5,$6,$7,NULLIF($8,''),$9,$10)
 	`
 	now := time.Now().UTC()
 	user.CreatedAt = now
@@ -74,7 +73,6 @@ func (userDAO *UserDAO) Create(ctx context.Context, user *domain.User) error {
 		user.LastName,
 		user.AccountVerified,
 		user.EID,
-		user.PhoneNumber,
 		user.CreatedAt,
 		user.UpdatedAt,
 	)

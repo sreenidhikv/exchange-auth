@@ -13,8 +13,8 @@ Config: `configs/config.yaml` (local) / `configs/config.docker.yaml` (compose).
 
 ## RSA (always on)
 
-Client **must** RSA-OAEP-256 encrypt `first_name`, `last_name`, `email`, `password` (and `phone_number` if sent).  
-`pe` / `piie` flags are **not** used — server always decrypts.
+Client **must** RSA-OAEP-256 encrypt `first_name`, `last_name`, `email`, `password`.  
+`pe` / `piie` flags are **not** used — server always decrypts. Email-only signup (no phone fields).
 
 - Format: `kid.<base64>` (or bare base64 + `X-Encryption-Kid`)
 - Public keys: `GET /.well-known/jwks.json`
@@ -34,7 +34,16 @@ go run ./cmd/rsa-encrypt -public keys/rsa-2024-a.pub.pem -kid 2024-a -text 'ok@c
 4. Watch Console + `docker compose logs -f app` (`step=` field)
 
 Local helpers (dev only):  
-`POST /api/v1/dev/prepare-email-verification` · `POST /api/v1/dev/sign-body`
+`POST /api/v1/dev/prepare-email-verification` · `POST /api/v1/dev/prepare-email-otp-verification` · `POST /api/v1/dev/sign-body`
+
+### Signup APIs
+
+| Step | Path | Result |
+|------|------|--------|
+| API-1 | `POST /api/v1/registration/email-verification` | email OTP + `token` |
+| API-2 | `POST /api/v1/registration/email-otp-verification` | verify OTP → create user → session JWT (`auth_token`) |
+
+Session JWT = **HS256 + kid** (`security.jwt_secrets`). Headers: `X-Authentication`, `X-Device-Token`.
 
 Tables + Redis: **`docs/data-stores.md`**
 
@@ -88,4 +97,5 @@ Prod later: drop GeoLite2/GeoIP2 `.mmdb` under `data/`, wire `geoip.Resolver.Set
 - Mixpanel/Kafka publishers
 - `resend_email_otp`
 - Captcha (optional)
-- Next purposes: `email_otp_verification`, phone steps, final signup + JWT
+- Core create-user sync (stub/log for now)
+- JWT verify middleware (check `session_id` still on devices row)

@@ -11,9 +11,8 @@ type EmailVerificationUser struct {
 	LastName              string `json:"last_name" validate:"required,min=1,max=30"`
 	Email                 string `json:"email" validate:"required,email,min=5,max=64"`
 	Password              string `json:"password" validate:"required,min=8,max=128"`
-	Purpose               string `json:"purpose" validate:"required,eq=email_verification"`
-	CountryShortName      string `json:"country_short_name" validate:"omitempty,len=2"`
-	PhoneCountryShortName string `json:"phone_country_short_name" validate:"omitempty,len=2"`
+	Purpose          string `json:"purpose" validate:"required,eq=email_verification"`
+	CountryShortName string `json:"country_short_name" validate:"omitempty,len=2"`
 	// first_name, last_name, email, password MUST be RSA-OAEP-256 ciphertext (kid.base64).
 	// pe/piie flags are not part of the contract — middleware always decrypts.
 }

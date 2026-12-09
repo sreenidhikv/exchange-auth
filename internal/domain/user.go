@@ -12,7 +12,6 @@ type User struct {
 	LastName        string
 	AccountVerified bool
 	EID             string
-	PhoneNumber     string
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
 }
